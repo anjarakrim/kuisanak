@@ -959,6 +959,51 @@ function ortu() {
     } catch (e) {} };
 }
 
+/* ========== SUARA KARTUN ==========
+   Semua suara dibuat langsung oleh browser, tanpa berkas rekaman. */
+const LUCU = (() => {
+  const amp = (c, o, t, l, v, a = .01) => { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + l * .6); g.gain.exponentialRampToValueAtTime(.0001, t + l); g.connect(o); return g; };
+  const nada = (c, o, t, l, jenis, fr, v, goyang) => { // fr: [[detik, Hz], ...]
+    const s = c.createOscillator(); s.type = jenis; s.frequency.setValueAtTime(fr[0][1], t); fr.slice(1).forEach(([d, f]) => s.frequency.exponentialRampToValueAtTime(f, t + d));
+    if (goyang) { const m = c.createOscillator(), k = c.createGain(); m.frequency.value = goyang[0]; k.gain.value = goyang[1]; m.connect(k).connect(s.frequency); m.start(t); m.stop(t + l); }
+    s.connect(amp(c, o, t, l, v)); s.start(t); s.stop(t + l + .02);
+  };
+  const desis = (c, o, t, l, f, v) => { const n = Math.ceil(c.sampleRate * l), b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1; const s = c.createBufferSource(), q = c.createBiquadFilter(); s.buffer = b; q.type = 'lowpass'; q.frequency.value = f; s.connect(q).connect(amp(c, o, t, l, v, .003)); s.start(t); };
+  const mulut = (c, o, t, l, fr, vokal, v, goyang) => { // suara mirip teriakan: gelombang gergaji lewat dua "rongga mulut"
+    const j = c.createGain(); j.gain.value = 1; vokal[0].slice(1).forEach((_, k) => { const q = c.createBiquadFilter(); q.type = 'bandpass'; q.Q.value = 5; q.frequency.setValueAtTime(vokal[0][k + 1], t); vokal.slice(1).forEach(w => q.frequency.linearRampToValueAtTime(w[k + 1], t + w[0])); j.connect(q).connect(o); });
+    nada(c, j, t, l, 'sawtooth', fr, v, goyang);
+  };
+  const boing = (c, o, t, v) => nada(c, o, t, .75, 'triangle', [[0, 130], [.08, 330], [.75, 170]], v, [17, 70]);
+  const salah = {
+    aduh: (c, o, t) => { desis(c, o, t, .07, 2500, .5); mulut(c, o, t + .1, 1.7, [[0, 380], [.16, 920], [.7, 860], [1.7, 260]], [[0, 700, 1200], [.5, 950, 1500], [1.6, 420, 800]], 1.1, [9, 45]); },
+    trombon: (c, o, t) => [[0, 311, .34], [.38, 294, .34], [.76, 277, .34], [1.14, 262, .9]].forEach(([d, f, l], i) => mulut(c, o, t + d, l, [[0, f], [l, i === 3 ? f * .84 : f * .98]], [[0, 350, 700], [l * .4, 750, 1300], [l, 350, 700]], 1.1, i === 3 ? [6, 12] : null)),
+    jatuh: (c, o, t) => { nada(c, o, t, 1.15, 'sine', [[0, 1700], [1.15, 210]], .32, [8, 25]); desis(c, o, t + 1.17, .3, 500, .9); nada(c, o, t + 1.17, .3, 'sine', [[0, 130], [.3, 45]], .5); boing(c, o, t + 1.3, .22); },
+    bebek: (c, o, t) => [0, .24, .48].forEach((d, i) => mulut(c, o, t + d, i === 2 ? .45 : .19, [[0, 330], [.05, 290], [.18, 190]], [[0, 1100, 1900], [.18, 800, 1500]], 1.3)),
+    kempis: (c, o, t) => { nada(c, o, t, 1.5, 'sawtooth', [[0, 260], [.4, 330], [1.5, 60]], .42, [26, 45]); desis(c, o, t, 1.5, 900, .2); },
+  };
+  const benar = {
+    pop: (c, o, t) => nada(c, o, t, .13, 'sine', [[0, 320], [.12, 1250]], .45),
+    boing: (c, o, t) => boing(c, o, t, .34),
+    cicit: (c, o, t) => [0, .13].forEach(d => nada(c, o, t + d, .11, 'triangle', [[0, 900], [.05, 1700], [.11, 1100]], .3)),
+    kwek: (c, o, t) => mulut(c, o, t, .2, [[0, 420], [.06, 520], [.2, 300]], [[0, 900, 1700], [.2, 1200, 2100]], 1.2),
+    tetes: (c, o, t) => [0, .1, .2].forEach((d, i) => nada(c, o, t + d, .1, 'sine', [[0, 420 + i * 160], [.09, 900 + i * 260]], .36)),
+    hihi: (c, o, t) => [0, .12, .24].forEach((d, i) => mulut(c, o, t + d, .1, [[0, 620 + i * 70], [.09, 520 + i * 70]], [[0, 420, 2300], [.09, 420, 2300]], 1.2)),
+  };
+  const wohoo = (c, o, t) => { mulut(c, o, t, .28, [[0, 300], [.25, 480]], [[0, 380, 800], [.25, 450, 850]], 1.1); mulut(c, o, t + .3, .75, [[0, 480], [.2, 860], [.75, 620]], [[0, 420, 850], [.7, 480, 950]], 1.1, [7, 18]); };
+  const juara = (c, o, t) => { wohoo(c, o, t); [523, 659, 784, 1047].forEach((f, i) => nada(c, o, t + .15 + i * .13, i === 3 ? .7 : .16, 'triangle', [[0, f], [.05, f]], .22)); [0, .12, .24, .36].forEach((d, i) => mulut(c, o, t + 1.15 + d, .1, [[0, 560 - i * 40], [.09, 460 - i * 40]], [[0, 800, 1300], [.09, 800, 1300]], 1)); };
+  return { salah, benar, wohoo, juara };
+})();
+const akhirLucu = {};
+function lucu(jenis) {
+  if (D.bisu) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    let f = LUCU[jenis];
+    if (typeof f !== 'function') { const k = Object.keys(f).filter(x => x !== akhirLucu[jenis]), p = k[Math.floor(Math.random() * k.length)]; akhirLucu[jenis] = p; f = f[p]; }
+    const o = AC.createGain(); o.gain.value = .6; o.connect(AC.destination); f(AC, o, AC.currentTime + .01);
+  } catch (e) {}
+}
+
 /* ========== NUMBER SEQUENCE GUESS ==========
    Posisi kartu tetap sepanjang permainan. Salah buka: semua kartu tertutup dan giliran pindah. */
 const LEVEL_URUT = [{ n: 25, baris: 5 }, { n: 30, baris: 6 }, { n: 35, baris: 7 }];
@@ -1013,10 +1058,10 @@ function mainUrut() {
     const v = U.kartu[i], x = U.p[U.g], c = WARNA_PEMAIN[U.g];
     if (v === U.buka + 1) {
       U.buka = v; x.best = Math.max(x.best, v); atur(i, 'ok');
-      if (v === N) { kunci = true; x.menang++; const menang = U.g; delete D.urut; simpan(); segar(); info(`<b>${aman(x.n)} berhasil!</b><span>Semua kartu terbuka</span>`, c); bunyi(B_PELUIT); jam = setTimeout(() => hasilUrut(U, menang), 1500); return; }
-      simpan(); segar(); bunyi([[330 * 2 ** ((v - 1) % 13 / 12), 0, .22]]); return;
+      if (v === N) { kunci = true; x.menang++; const menang = U.g; delete D.urut; simpan(); segar(); info(`<b>${aman(x.n)} berhasil!</b><span>Semua kartu terbuka</span>`, c); lucu('juara'); jam = setTimeout(() => hasilUrut(U, menang), 1900); return; }
+      simpan(); segar(); lucu(v % 5 === 0 ? 'wohoo' : 'benar'); return;
     }
-    kunci = true; atur(i, 'no'); bunyi(B_SALAH);
+    kunci = true; atur(i, 'no'); lucu('salah');
     const cari = U.buka + 1; U.buka = 0; U.g = (U.g + 1) % U.p.length; if (U.g === 0) U.putaran++; simpan();
     info(`<b>Itu angka ${v}</b><span>Harusnya ${cari}. Ingat ya!</span>`, c);
     jam = setTimeout(() => { bt.forEach((_, j) => atur(j, '')); segar(); ucap('Giliran ' + U.p[U.g].n, 'id-ID'); jam = setTimeout(() => { kunci = false; }, 350); }, LIHAT_SALAH);
